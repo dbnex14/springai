@@ -2,6 +2,12 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
+
+    <!-- PARENT: inheriting from spring-boot-starter-parent gives us curated,
+     mutually-compatible versions for hundreds of libraries, so we rarely
+     specify <version> ourselves. 3.5.14 is deliberate: Spring AI's stable
+     1.x line targets Spring Boot 3.x. (Spring Boot 4.x would force Spring AI
+     2.x, which is newer/less settled and leans toward Java 21.) -->
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
@@ -14,26 +20,46 @@
     <name>springai</name>
     <description>springai</description>
     <properties>
+        <!-- Matches my Corretto 17. Spring Boot 3.x + Spring AI 1.x support 17. -->
         <java.version>17</java.version>
+        <!-- Spring AI ships separately from Spring Boot, so its version isn't
+             managed by the parent above — we pin it once here and reuse it in
+             the BOM import below. 1.1.5 is the stable Boot-3-compatible line. -->
         <spring-ai.version>1.1.5</spring-ai.version>
     </properties>
+
+    <!-- dependencyManagement + a BOM "import" = version control WITHOUT actually
+         adding dependencies. Importing spring-ai-bom means: "for any Spring AI
+         artifact I later add, use the versions this BOM dictates." This is why
+         the actual dependency below needs no <version> — and why you must NOT
+         hand-pin Spring AI versions (mismatches cause cryptic startup crashes). -->
     <dependencyManagement>
         <dependencies>
             <dependency>
                 <groupId>org.springframework.ai</groupId>
                 <artifactId>spring-ai-bom</artifactId>
                 <version>${spring-ai.version}</version>
-                <type>pom</type>
-                <scope>import</scope>
+                <type>pom</type>  <!-- a BOM is a pom-only artifact -->
+                <scope>import</scope>  <!-- pull its version rules into ours -->
             </dependency>
         </dependencies>
     </dependencyManagement>
+
     <dependencies>
+        <!-- The ONE dependency that makes this an AI app. "starter" = a bundle
+             that pulls in the Gemini model support AND triggers Spring Boot's
+             auto-configuration (the ChatClient.Builder bean appears because of
+             this). "google-genai" is the NATIVE path: it wraps Google's official
+             SDK, which preserves thought_signature — unlike the OpenAI-compat
+             shim, which dropped it and broke multi-turn tool calls. No <version>:
+             the BOM supplies it. -->
         <dependency>
             <groupId>org.springframework.ai</groupId>
             <artifactId>spring-ai-starter-model-google-genai</artifactId>
         </dependency>
 
+        <!-- Standard Spring Boot test support. 'test' scope = compiled and used
+             only for tests, never shipped in the running app. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
@@ -43,6 +69,8 @@
 
     <build>
         <plugins>
+            <!-- Allows running the app with `mvn spring-boot:run` and package it as
+                 a single executable "fat jar" containing all dependencies. -->
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
